@@ -5,7 +5,7 @@ from __future__ import annotations
 from dotenv import load_dotenv
 import streamlit as st
 
-load_dotenv()
+load_dotenv(override=True)
 
 st.set_page_config(
     page_title="AshaCare AI – Connected India Smart Community Healthcare",
