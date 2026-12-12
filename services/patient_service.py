@@ -504,10 +504,81 @@ def confirm_vaccination(
     return True, "Vaccination confirmed and recorded."
 
 
+def _read_setting(key: str, default: str = "") -> str:
+    """Read configuration safely from environment variables or Streamlit secrets."""
+    val = os.getenv(key, "").strip()
+    if val:
+        return val
+    try:
+        import streamlit as st
+        sec_val = str(st.secrets.get(key, "")).strip()
+        if sec_val:
+            return sec_val
+    except Exception:
+        pass
+    return default
+
+
 def get_sms_configuration_status() -> tuple[bool, str]:
     """Return whether a real SMS provider is configured (never claim SMS sent otherwise)."""
-    provider = os.getenv("SMS_PROVIDER", "").strip()
-    api_key = os.getenv("SMS_API_KEY", "").strip()
+    provider = _read_setting("SMS_PROVIDER")
+    api_key = _read_setting("SMS_API_KEY")
     if provider and api_key:
-        return True, f"SMS provider '{provider}' configured."
-    return False, "SMS Service Not Configured (set SMS_PROVIDER and SMS_API_KEY in .env). In-app reminders remain active."
+        return True, f"SMS provider '{provider}' configured and ready for follow-up reminders."
+    return False, "SMS Service Not Configured (add SMS_PROVIDER and SMS_API_KEY in Streamlit Secrets or .env). In-app reminders remain active."
+
+
+def send_followup_sms(
+    mobile: str,
+    message: str,
+    user_id: int,
+    db_path: str | Path | None = None,
+) -> tuple[bool, str]:
+    """Send a real SMS follow-up reminder via Fast2SMS or Twilio when configured."""
+    provider = _read_setting("SMS_PROVIDER").lower()
+    api_key = _read_setting("SMS_API_KEY")
+    if not provider or not api_key:
+        return False, "SMS Service Not Configured. Add SMS_PROVIDER and SMS_API_KEY in Streamlit Secrets or .env."
+
+    digits = re.sub(r"\D", "", mobile or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) != 10:
+        return False, "Beneficiary does not have a valid 10-digit Indian mobile number."
+
+    try:
+        import requests
+
+        if provider == "fast2sms":
+            resp = requests.post(
+                "https://www.fast2sms.com/dev/bulkV2",
+                headers={"authorization": api_key, "Content-Type": "application/json"},
+                json={"route": "q", "message": message[:160], "language": "english", "numbers": digits},
+                timeout=10,
+            )
+            data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+            if resp.status_code == 200 and data.get("return", True):
+                log_audit("SMS_REMINDER_SENT", user_id=user_id, entity_type="sms", entity_id=digits, details={"provider": "fast2sms"}, db_path=db_path)
+                return True, f"SMS reminder sent to +91-{digits} via Fast2SMS."
+            return False, f"Fast2SMS error (HTTP {resp.status_code}): {data.get('message', resp.text[:120])}"
+
+        if provider == "twilio":
+            sid = _read_setting("TWILIO_ACCOUNT_SID")
+            from_num = _read_setting("TWILIO_FROM_NUMBER")
+            if not sid or not from_num:
+                return False, "Twilio requires TWILIO_ACCOUNT_SID and TWILIO_FROM_NUMBER in Secrets/.env."
+            resp = requests.post(
+                f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
+                auth=(sid, api_key),
+                data={"From": from_num, "To": f"+91{digits}", "Body": message[:160]},
+                timeout=10,
+            )
+            if resp.status_code in (200, 201):
+                log_audit("SMS_REMINDER_SENT", user_id=user_id, entity_type="sms", entity_id=digits, details={"provider": "twilio"}, db_path=db_path)
+                return True, f"SMS reminder sent to +91-{digits} via Twilio."
+            return False, f"Twilio error (HTTP {resp.status_code}): {resp.text[:120]}"
+
+        return False, f"Unsupported SMS_PROVIDER '{provider}'. Supported values: 'fast2sms', 'twilio'."
+    except Exception as exc:
+        log_audit("SMS_REMINDER_FAILED", user_id=user_id, entity_type="sms", entity_id=digits, details=str(exc), db_path=db_path)
+        return False, f"SMS delivery failed ({type(exc).__name__}): {exc}"

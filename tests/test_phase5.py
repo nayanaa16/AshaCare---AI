@@ -136,9 +136,28 @@ class Phase5Tests(unittest.TestCase):
         self.assertTrue(auth_ok)
 
     def test_sms_status_truthful(self) -> None:
-        configured, msg = get_sms_configuration_status()
-        self.assertFalse(configured)
-        self.assertIn("Not Configured", msg)
+        from unittest.mock import MagicMock, patch
+        import os
+        from services.patient_service import send_followup_sms
+
+        with patch.dict(os.environ, {"SMS_PROVIDER": "", "SMS_API_KEY": ""}, clear=False):
+            configured, msg = get_sms_configuration_status()
+            self.assertFalse(configured)
+            self.assertIn("Not Configured", msg)
+            ok_unconf, _ = send_followup_sms("9845090001", "Test", self.asha["id"], db_path=self.db_path)
+            self.assertFalse(ok_unconf)
+
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.headers = {"content-type": "application/json"}
+        fake_resp.json.return_value = {"return": True}
+        with patch.dict(os.environ, {"SMS_PROVIDER": "fast2sms", "SMS_API_KEY": "test-sms-key"}, clear=False), \
+             patch("requests.post", return_value=fake_resp):
+            configured2, _ = get_sms_configuration_status()
+            self.assertTrue(configured2)
+            ok_sent, msg_sent = send_followup_sms("9845090001", "ANC reminder", self.asha["id"], db_path=self.db_path)
+            self.assertTrue(ok_sent)
+            self.assertIn("Fast2SMS", msg_sent)
 
     def test_streamlit_patient_module_renders(self) -> None:
         import os

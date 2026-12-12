@@ -22,6 +22,7 @@ from services.patient_service import (
     register_patient,
     register_pregnancy,
     save_patient_document,
+    send_followup_sms,
     sync_pending_records,
     update_patient,
 )
@@ -434,7 +435,7 @@ def _render_followups_tab(user: dict) -> None:
             dict(r)
             for r in conn.execute(
                 """
-                SELECT fs.*, p.full_name AS patient_name, p.city_village
+                SELECT fs.*, p.full_name AS patient_name, p.city_village, p.mobile AS patient_mobile
                 FROM follow_up_schedules fs
                 JOIN patients p ON fs.patient_id = p.id
                 ORDER BY fs.due_date ASC
@@ -447,7 +448,7 @@ def _render_followups_tab(user: dict) -> None:
 
     today_str = date.today().isoformat()
     for fu in fus:
-        c1, c2, c3 = st.columns([3.5, 1.2, 1.2])
+        c1, c2, c3, c4 = st.columns([3.2, 1.1, 1.0, 1.1])
         tag = "🔴 Overdue" if (fu["status"] == "Overdue" or (fu["status"] == "Pending" and fu["due_date"] < today_str)) else ("🟡 Today" if fu["due_date"] == today_str else f"📌 {fu['status']}")
         c1.markdown(f"**{tag}** · **{fu['patient_name']}** ({fu['category']}) — Due: `{fu['due_date']}`  \n{fu['notes']}")
         if fu["status"] != "Completed":
@@ -463,4 +464,12 @@ def _render_followups_tab(user: dict) -> None:
                 new_due = (date.fromisoformat(fu["due_date"]) + __import__("datetime").timedelta(days=3)).isoformat()
                 with get_connection() as conn:
                     conn.execute("UPDATE follow_up_schedules SET status='Rescheduled', due_date=?, updated_at=? WHERE id=?", (new_due, utc_now(), fu["id"]))
+                st.rerun()
+            if c4.button("📱 Send SMS", key=f"fu_sms_{fu['id']}"):
+                sms_body = f"AshaCare Reminder: {fu['category']} check-up for {fu['patient_name']} due on {fu['due_date']}. Please visit/contact your ASHA worker."
+                ok_s, msg_s = send_followup_sms(fu.get("patient_mobile") or "", sms_body, user["id"])
+                if ok_s:
+                    st.success(msg_s)
+                else:
+                    st.warning(msg_s)
                 st.rerun()
