@@ -172,6 +172,14 @@ class Phase5Tests(unittest.TestCase):
             at.button(key="qa_patients").click().run(timeout=20)
             assert not at.exception, f"Phase 5 page error: {at.exception}"
             assert at.session_state["workspace_nav_key"] == "nav_patients"
+            # Click Send SMS on a follow-up and verify the SMS composer panel opens
+            sms_btns = [b for b in at.button if b.key and b.key.startswith("fu_sms_")]
+            assert len(sms_btns) > 0, "Expected Send SMS button on follow-ups"
+            sms_btns[0].click().run(timeout=20)
+            assert not at.exception, f"Send SMS composer error: {at.exception}"
+            assert at.session_state["sms_compose_fu"] is not None
+            at.button(key="btn_sms_cancel").click().run(timeout=20)
+            assert at.session_state["sms_compose_fu"] is None
 
 
 if __name__ == "__main__":

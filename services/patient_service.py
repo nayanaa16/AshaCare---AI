@@ -505,15 +505,23 @@ def confirm_vaccination(
 
 
 def _read_setting(key: str, default: str = "") -> str:
-    """Read configuration safely from environment variables or Streamlit secrets."""
-    val = os.getenv(key, "").strip()
-    if val:
-        return val
+    """Read configuration from environment variables, Streamlit secrets, or local .env file."""
+    if key in os.environ:
+        return os.environ[key].strip()
     try:
         import streamlit as st
         sec_val = str(st.secrets.get(key, "")).strip()
         if sec_val:
             return sec_val
+    except Exception:
+        pass
+    try:
+        from dotenv import dotenv_values
+        env_file = Path(__file__).resolve().parent.parent / ".env"
+        if env_file.exists():
+            file_val = str(dotenv_values(env_file).get(key) or "").strip()
+            if file_val:
+                return file_val
     except Exception:
         pass
     return default
@@ -553,7 +561,7 @@ def send_followup_sms(
             resp = requests.post(
                 "https://www.fast2sms.com/dev/bulkV2",
                 headers={"authorization": api_key, "Content-Type": "application/json"},
-                json={"route": "q", "message": message[:160], "language": "english", "numbers": digits},
+                json={"route": "q", "message": message[:160], "numbers": digits},
                 timeout=10,
             )
             data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}

@@ -138,15 +138,24 @@ KNOWLEDGE_BASE: list[dict[str, Any]] = [
 
 
 def get_gemini_api_key() -> str:
-    """Safely read GEMINI_API_KEY from environment variables or Streamlit secrets."""
-    env_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if env_key and env_key != "your_gemini_api_key_here":
-        return env_key
+    """Safely read GEMINI_API_KEY from environment variables, Streamlit secrets, or local .env."""
+    if "GEMINI_API_KEY" in os.environ:
+        env_key = os.environ["GEMINI_API_KEY"].strip()
+        return "" if env_key == "your_gemini_api_key_here" else env_key
     try:
         import streamlit as st
         sec_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
         if sec_key and sec_key != "your_gemini_api_key_here":
             return sec_key
+    except Exception:
+        pass
+    try:
+        from dotenv import dotenv_values
+        env_file = Path(__file__).resolve().parent.parent / ".env"
+        if env_file.exists():
+            file_key = str(dotenv_values(env_file).get("GEMINI_API_KEY") or "").strip()
+            if file_key and file_key != "your_gemini_api_key_here":
+                return file_key
     except Exception:
         pass
     return ""

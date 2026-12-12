@@ -409,6 +409,43 @@ def _render_followups_tab(user: dict) -> None:
     else:
         st.info(f"📱 {sms_msg}")
 
+    # Persistent status banner for last SMS send attempt
+    last_sms = st.session_state.pop("sms_last_status", None)
+    if last_sms:
+        ok_last, msg_last = last_sms
+        if ok_last:
+            st.success(f"✅ {msg_last}")
+        else:
+            st.error(f"⚠️ {msg_last}")
+
+    # Interactive SMS Reminder Composer when user clicks "Send SMS"
+    sms_fu = st.session_state.get("sms_compose_fu")
+    if sms_fu:
+        with st.container(border=True):
+            st.markdown(f"#### 📱 Send SMS Reminder — {sms_fu['patient_name']} ({sms_fu['category']})")
+            sc1, sc2 = st.columns([1.2, 2.2])
+            target_mob = sc1.text_input(
+                "Beneficiary 10-digit Mobile *",
+                value=sms_fu.get("patient_mobile") or "",
+                placeholder="e.g. 9845011111",
+                key="sms_comp_mobile",
+            )
+            default_txt = (
+                f"AshaCare Reminder: {sms_fu['category']} check-up for {sms_fu['patient_name']} "
+                f"due on {sms_fu['due_date']}. Please contact your ASHA worker."
+            )
+            sms_text = sc2.text_area("SMS Message (max 160 chars)", value=default_txt[:160], max_chars=160, key="sms_comp_msg")
+            sb1, sb2, _ = st.columns([1.2, 1.0, 2.0])
+            if sb1.button("🚀 Send SMS Now", type="primary", use_container_width=True, key="btn_sms_confirm_send"):
+                ok_s, msg_s = send_followup_sms(target_mob, sms_text, user["id"])
+                st.session_state["sms_last_status"] = (ok_s, msg_s)
+                if ok_s:
+                    st.session_state["sms_compose_fu"] = None
+                st.rerun()
+            if sb2.button("Cancel", use_container_width=True, key="btn_sms_cancel"):
+                st.session_state["sms_compose_fu"] = None
+                st.rerun()
+
     patients = list_patients(user)
     with st.expander("➕ Schedule New Follow-Up Task"):
         if patients:
@@ -466,10 +503,5 @@ def _render_followups_tab(user: dict) -> None:
                     conn.execute("UPDATE follow_up_schedules SET status='Rescheduled', due_date=?, updated_at=? WHERE id=?", (new_due, utc_now(), fu["id"]))
                 st.rerun()
             if c4.button("📱 Send SMS", key=f"fu_sms_{fu['id']}"):
-                sms_body = f"AshaCare Reminder: {fu['category']} check-up for {fu['patient_name']} due on {fu['due_date']}. Please visit/contact your ASHA worker."
-                ok_s, msg_s = send_followup_sms(fu.get("patient_mobile") or "", sms_body, user["id"])
-                if ok_s:
-                    st.success(msg_s)
-                else:
-                    st.warning(msg_s)
+                st.session_state["sms_compose_fu"] = fu
                 st.rerun()
