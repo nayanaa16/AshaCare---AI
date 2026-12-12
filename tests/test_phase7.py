@@ -60,30 +60,35 @@ class Phase7Tests(unittest.TestCase):
             generate_branded_pdf_bytes("Patient Health Report", df, {"role": "guest"}, db_path=self.db_path)
 
     def test_streamlit_insights_doctor_and_admin_portals(self) -> None:
+        import os
+        from unittest.mock import patch
         app_file = str(Path(__file__).resolve().parent.parent / "app.py")
-        at = AppTest.from_file(app_file).run(timeout=20)
-        at.button(key="land_top_login").click().run(timeout=20)
-        # Login as Admin so all modules including Doctor & Admin Portal are accessible
-        at.button(key="demo_adm").click().run(timeout=20)
-        assert not at.exception
-        at.button(key="qa_reports").click().run(timeout=20)
-        assert not at.exception, f"Insights/Reports error: {at.exception}"
-        assert at.session_state["workspace_nav_key"] == "nav_insights"
+        with patch.dict(os.environ, {"ASHACARE_DB_PATH": str(self.db_path)}, clear=False):
+            at = AppTest.from_file(app_file).run(timeout=20)
+            at.button(key="land_top_login").click().run(timeout=20)
+            at.text_input(key="login_identifier").set_value("admin@ashacare.in")
+            at.text_input(key="login_password").set_value("DemoUser@2026")
+            at.button(key="btn_signin").click().run(timeout=20)
+            assert not at.exception
+            at.button(key="qa_reports").click().run(timeout=20)
+            assert not at.exception, f"Insights/Reports error: {at.exception}"
+            assert at.session_state["workspace_nav_key"] == "nav_insights"
 
-        # Verify Admin also opens Map & Portal without SQL errors
-        at.session_state["workspace_nav_target"] = "nav_map"
-        at.run(timeout=20)
-        assert not at.exception, f"Admin map error: {at.exception}"
-        at.session_state["workspace_nav_target"] = "nav_portal"
-        at.run(timeout=20)
-        assert not at.exception, f"Admin portal error: {at.exception}"
+            at.session_state["workspace_nav_target"] = "nav_map"
+            at.run(timeout=20)
+            assert not at.exception, f"Admin map error: {at.exception}"
+            at.session_state["workspace_nav_target"] = "nav_portal"
+            at.run(timeout=20)
+            assert not at.exception, f"Admin portal error: {at.exception}"
 
-        at.button(key="btn_signout").click().run(timeout=20)
-        at.button(key="land_top_login").click().run(timeout=20)
-        at.button(key="demo_doc").click().run(timeout=20)
-        at.button(key="qa_portal").click().run(timeout=20)
-        assert not at.exception, f"Doctor portal error: {at.exception}"
-        assert at.session_state["workspace_nav_key"] == "nav_portal"
+            at.button(key="btn_signout").click().run(timeout=20)
+            at.button(key="land_top_login").click().run(timeout=20)
+            at.text_input(key="login_identifier").set_value("doctor@ashacare.in")
+            at.text_input(key="login_password").set_value("DemoUser@2026")
+            at.button(key="btn_signin").click().run(timeout=20)
+            at.button(key="qa_portal").click().run(timeout=20)
+            assert not at.exception, f"Doctor portal error: {at.exception}"
+            assert at.session_state["workspace_nav_key"] == "nav_portal"
 
 
 if __name__ == "__main__":

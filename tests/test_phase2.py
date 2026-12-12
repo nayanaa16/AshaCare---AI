@@ -200,31 +200,42 @@ class Phase2Tests(unittest.TestCase):
         self.assertTrue(get_logo_data_uri().startswith("data:image/"))
 
     def test_10_streamlit_phase2_ui_and_navigation_flow(self) -> None:
+        import os
+        from unittest.mock import patch
         app_file = str(Path(__file__).resolve().parent.parent / "app.py")
-        at = AppTest.from_file(app_file).run(timeout=20)
-        assert not at.exception, f"Landing error: {at.exception}"
+        with patch.dict(os.environ, {"ASHACARE_DB_PATH": str(self.db_path)}, clear=False):
+            at = AppTest.from_file(app_file).run(timeout=20)
+            assert not at.exception, f"Landing error: {at.exception}"
 
-        # Unauthorized guard: forcing workspace without user redirects back to login
-        at.session_state["current_page"] = "workspace"
-        at.run(timeout=20)
-        assert not at.exception
-        assert at.session_state["current_page"] == "login"
+            # Unauthorized guard: forcing workspace without user redirects back to login
+            at.session_state["current_page"] = "workspace"
+            at.run(timeout=20)
+            assert not at.exception
+            assert at.session_state["current_page"] == "login"
 
-        # Demo login as ASHA Worker -> live DB dashboard
-        at.button(key="demo_asha").click().run(timeout=20)
-        assert not at.exception, f"Dashboard error: {at.exception}"
-        assert at.session_state["user"]["role"] == "asha_worker"
+            # Register a real ASHA Worker account via UI -> live DB dashboard
+            at.button(key="btn_goto_register").click().run(timeout=20)
+            assert not at.exception
+            at.text_input(key="reg_name").set_value("Kavya Test")
+            at.text_input(key="reg_asha_id").set_value("ASHA-TEST-901")
+            at.text_input(key="reg_mobile").set_value("9845099901")
+            at.text_input(key="reg_email").set_value("kavya.test@example.com")
+            at.text_input(key="reg_pwd").set_value("TestPass@123")
+            at.text_input(key="reg_conf_pwd").set_value("TestPass@123")
+            at.button(key="btn_register_submit").click().run(timeout=20)
+            assert not at.exception, f"Registration/Dashboard error: {at.exception}"
+            assert at.session_state["user"]["role"] == "asha_worker"
 
-        # Navigate via Quick Action button
-        at.button(key="qa_map").click().run(timeout=20)
-        assert not at.exception, f"Nav error: {at.exception}"
-        assert at.session_state["workspace_nav_key"] == "nav_map"
+            # Navigate via Quick Action button
+            at.button(key="qa_map").click().run(timeout=20)
+            assert not at.exception, f"Nav error: {at.exception}"
+            assert at.session_state["workspace_nav_key"] == "nav_map"
 
-        # Sign Out clears user session cleanly
-        at.button(key="btn_signout").click().run(timeout=20)
-        assert not at.exception
-        assert at.session_state["user"] is None
-        assert at.session_state["current_page"] == "landing"
+            # Sign Out clears user session cleanly
+            at.button(key="btn_signout").click().run(timeout=20)
+            assert not at.exception
+            assert at.session_state["user"] is None
+            assert at.session_state["current_page"] == "landing"
 
     def test_11_language_preference_persistence(self) -> None:
         ok, _, user = register_user(

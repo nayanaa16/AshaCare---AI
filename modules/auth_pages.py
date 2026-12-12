@@ -75,81 +75,70 @@ def render_login_page() -> None:
     left, right = st.columns([1.25, 1.0], gap="large")
 
     with left:
-        st.markdown('<div class="asha-auth-panel">', unsafe_allow_html=True)
-        st.subheader(t("sign_in"))
+        with st.container(border=True):
+            st.subheader(t("sign_in"))
 
-        identifier = st.text_input(
-            t("login_ident_label"),
-            placeholder="e.g. 9845011111, asha@ashacare.in, or ASHA-KA-MYS-101",
-            key="login_identifier",
-        )
-        show_pwd = st.checkbox(t("show_password"), key="login_show_pwd")
-        password = st.text_input(
-            t("password_label"),
-            type="default" if show_pwd else "password",
-            placeholder="Enter password",
-            key="login_password",
-        )
-        remember_me = st.checkbox(t("remember_me"), value=True, key="login_remember")
+            identifier = st.text_input(
+                t("login_ident_label"),
+                placeholder="e.g. 9845011111, name@example.com, or ASHA-KA-MYS-101",
+                key="login_identifier",
+            )
+            show_pwd = st.checkbox(t("show_password"), key="login_show_pwd")
+            password = st.text_input(
+                t("password_label"),
+                type="default" if show_pwd else "password",
+                placeholder="Enter password",
+                key="login_password",
+            )
+            remember_me = st.checkbox(t("remember_me"), value=True, key="login_remember")
 
-        b1, b2 = st.columns(2)
-        with b1:
-            if st.button(f"🔐 {t('sign_in')}", type="primary", use_container_width=True, key="btn_signin"):
-                ok, msg, user = authenticate_user(identifier, password)
-                if ok and user:
-                    _apply_user_session(user, remember=remember_me)
-                    st.success(msg)
-                    st.rerun()
-                else:
-                    st.error(msg)
-        with b2:
-            if st.button(f"✨ {t('create_account')}", use_container_width=True, key="btn_goto_register"):
-                _go("register")
+            b1, b2 = st.columns(2)
+            with b1:
+                if st.button(f"🔐 {t('sign_in')}", type="primary", use_container_width=True, key="btn_signin"):
+                    ok, msg, user = authenticate_user(identifier, password)
+                    if ok and user:
+                        _apply_user_session(user, remember=remember_me)
+                        st.success(msg)
+                        st.rerun()
+                    else:
+                        st.error(msg)
+            with b2:
+                if st.button(f"✨ {t('create_account')}", use_container_width=True, key="btn_goto_register"):
+                    _go("register")
 
-        with st.expander(t("forgot_password")):
-            fp_ident = st.text_input(t("login_ident_label"), key="fp_ident")
-            fp_new = st.text_input(t("password_label"), type="password", key="fp_new")
-            fp_conf = st.text_input(t("confirm_password_label"), type="password", key="fp_conf")
-            if st.button("Reset Password", key="btn_reset_pwd"):
-                ok, msg = reset_password(fp_ident, fp_new, fp_conf)
-                if ok:
-                    st.success(msg)
-                else:
-                    st.error(msg)
-        st.markdown("</div>", unsafe_allow_html=True)
+            with st.expander(t("forgot_password")):
+                fp_ident = st.text_input(t("login_ident_label"), key="fp_ident")
+                fp_new = st.text_input(t("password_label"), type="password", key="fp_new")
+                fp_conf = st.text_input(t("confirm_password_label"), type="password", key="fp_conf")
+                if st.button("Reset Password", key="btn_reset_pwd"):
+                    ok, msg = reset_password(fp_ident, fp_new, fp_conf)
+                    if ok:
+                        st.success(msg)
+                    else:
+                        st.error(msg)
 
     with right:
         st.markdown(
             f"""
-            <div class="asha-demo-box" dir="{dir_attr()}">
-                <h4 style="margin:0 0 6px 0;color:#14243A;">🇮🇳 {t('demo_accounts_title')}</h4>
-                <ul style="font-size:0.85rem;color:#14243A;padding-left:18px;margin-bottom:8px;">
-                    <li><b>{role_label('asha_worker')}:</b> <code>asha@ashacare.in</code> / <code>9845011111</code></li>
-                    <li><b>{role_label('doctor')}:</b> <code>doctor@ashacare.in</code> / <code>9845022222</code></li>
-                    <li><b>{role_label('admin')}:</b> <code>admin@ashacare.in</code> / <code>9845033333</code></li>
-                    <li><b>{t('password_label')}:</b> <code>DemoUser@2026</code></li>
+            <div class="asha-story-card" dir="{dir_attr()}" style="border-top:5px solid #63C7C0;padding:24px;">
+                <h4 style="margin:0 0 8px 0;color:#14243A;">🩺 {t('create_account')}</h4>
+                <p style="font-size:0.92rem;color:#4E5D73;line-height:1.6;margin-bottom:12px;">
+                    New ASHA Workers, Doctors / Medical Officers, and Administrators can register
+                    with their verified State, District, Taluk, Village, and Assigned PHC details.
+                </p>
+                <ul style="font-size:0.86rem;color:#14243A;padding-left:18px;margin-bottom:0;line-height:1.65;">
+                    <li><b>{role_label('asha_worker')}:</b> Doorstep patient, maternal &amp; child tracking</li>
+                    <li><b>{role_label('doctor')}:</b> Referral review &amp; clinical consultation notes</li>
+                    <li><b>{role_label('admin')}:</b> Staff verification, area assignment &amp; analytics</li>
+                    <li><b>5 Languages:</b> English, ಕನ್ನಡ, اردو, తెలుగు, தமிழ்</li>
                 </ul>
             </div>
             """,
             unsafe_allow_html=True,
         )
         st.write("")
-        d1, d2, d3 = st.columns(3)
-        demo_map = [
-            (d1, f"👩‍⚕️ {role_label('asha_worker')}", "asha@ashacare.in", "demo_asha"),
-            (d2, f"🩺 {role_label('doctor')}", "doctor@ashacare.in", "demo_doc"),
-            (d3, f"🛡️ {role_label('admin')}", "admin@ashacare.in", "demo_adm"),
-        ]
-        for col, label, email_addr, k in demo_map:
-            with col:
-                if st.button(label, use_container_width=True, key=k):
-                    ok, msg, user = authenticate_user(email_addr, "DemoUser@2026")
-                    if ok and user:
-                        # Respect user's currently chosen UI language on demo login unless saved differently
-                        _apply_user_session(user, remember=True)
-                        st.rerun()
-                    else:
-                        st.error(msg)
+        if st.button(f"📝 {t('create_account')}", type="primary", use_container_width=True, key="login_side_register"):
+            _go("register")
 
 
 def render_registration_page() -> None:
@@ -180,9 +169,8 @@ def render_registration_page() -> None:
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="asha-auth-panel">', unsafe_allow_html=True)
-
-    c1, c2 = st.columns(2, gap="medium")
+    with st.container(border=True):
+        c1, c2 = st.columns(2, gap="medium")
     with c1:
         role_keys = list(ROLES.keys())
         role_key = st.selectbox(
@@ -280,5 +268,3 @@ def render_registration_page() -> None:
     with b_login:
         if st.button(t("sign_in"), use_container_width=True, key="btn_goto_login"):
             _go("login")
-
-    st.markdown("</div>", unsafe_allow_html=True)

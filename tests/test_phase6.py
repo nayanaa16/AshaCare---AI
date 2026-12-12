@@ -73,16 +73,26 @@ class Phase6Tests(unittest.TestCase):
                 self.assertIn("direction:rtl", html)
 
     def test_streamlit_ai_voice_page_renders_and_converses(self) -> None:
+        import tempfile
+        from authentication.auth import register_user
+        from database.db import init_db
         app_file = str(Path(__file__).resolve().parent.parent / "app.py")
-        at = AppTest.from_file(app_file).run(timeout=20)
-        at.button(key="land_top_login").click().run(timeout=20)
-        at.button(key="demo_asha").click().run(timeout=20)
-        at.button(key="qa_voice").click().run(timeout=20)
-        assert not at.exception, f"Phase 6 page error: {at.exception}"
-        assert at.session_state["workspace_nav_key"] == "nav_ai_voice"
-        at.button(key="v_ex_0").click().run(timeout=20)
-        assert not at.exception
-        assert at.session_state["voice_reg_flow"]["active"] is True
+        with tempfile.TemporaryDirectory() as tmp:
+            dbp = Path(tmp) / "p6_ui.db"
+            init_db(dbp)
+            register_user("Voice Tester", "9845011123", "voice@test.in", "Pass@123", "Pass@123", "asha_worker", "ASHA-P6-1", "Karnataka", "Mysuru", db_path=dbp)
+            with patch.dict(os.environ, {"ASHACARE_DB_PATH": str(dbp)}, clear=False):
+                at = AppTest.from_file(app_file).run(timeout=20)
+                at.button(key="land_top_login").click().run(timeout=20)
+                at.text_input(key="login_identifier").set_value("voice@test.in")
+                at.text_input(key="login_password").set_value("Pass@123")
+                at.button(key="btn_signin").click().run(timeout=20)
+                at.button(key="qa_voice").click().run(timeout=20)
+                assert not at.exception, f"Phase 6 page error: {at.exception}"
+                assert at.session_state["workspace_nav_key"] == "nav_ai_voice"
+                at.button(key="v_ex_0").click().run(timeout=20)
+                assert not at.exception
+                assert at.session_state["voice_reg_flow"]["active"] is True
 
 
 if __name__ == "__main__":

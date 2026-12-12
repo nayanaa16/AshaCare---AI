@@ -16,7 +16,6 @@ st.set_page_config(
 
 from authentication.auth import has_role, verify_session_token
 from database.db import init_db, log_audit
-from database.seed_data import seed_demo_healthcare_data
 from modules.admin_doctor import render_admin_doctor_portal
 from modules.auth_pages import render_login_page, render_registration_page
 from modules.dashboard import render_workspace_overview
@@ -36,10 +35,9 @@ from services.i18n import SUPPORTED_LANGUAGES, nav_label, role_label, t
 
 
 def _bootstrap() -> None:
-    """Initialize SQLite schema, synthetic demo seed data, language state, and session restoration."""
+    """Initialize SQLite schema, language state, and session restoration."""
     if "db_ready" not in st.session_state:
         init_db()
-        seed_demo_healthcare_data()
         st.session_state["db_ready"] = True
     if "current_page" not in st.session_state:
         st.session_state["current_page"] = "landing"

@@ -5,7 +5,7 @@
 ## Project Structure
 - `app.py` — Main Streamlit entry point & role-based workspace router
 - `authentication/auth.py` — PBKDF2-HMAC-SHA256 hashing, validation, HMAC session persistence, role guards
-- `database/db.py` & `database/seed_data.py` — Normalized 20-table SQLite schema & idempotent synthetic demo data
+- `database/db.py` & `database/seed_data.py` — Normalized 20-table SQLite schema & idempotent seed utilities
 - `modules/` — Landing page, Login/Registration, Workspace Overview, India & Village Map, Hospital Locator, Patient/Maternal/Child/Vaccination/Follow-ups, AI & Kannada Voice Assistant, Smart Insights & Reports, Doctor & Admin Portal
 - `services/` — India locations, Nominatim geocoding, Leaflet map builder, Overpass hospital locator, Patient/Maternal/Child/Sync services, Gemini AI & Voice intent services, Explainable Insights, Branded PDF/CSV exports
 - `assets/` — Custom theme CSS (`styles.css`) and AshaCare AI visual assets (`images/`)
@@ -18,7 +18,7 @@
 copy .env.example .env
 # Edit .env and add your GEMINI_API_KEY=...
 ```
-*(If `GEMINI_API_KEY` is not set, AshaCare AI automatically serves a bilingual Kannada & English rule-based fallback.)*
+*(If `GEMINI_API_KEY` is not set, AshaCare AI automatically serves a 5-language rule-based fallback.)*
 
 ### 2. Run the Application
 **Windows PowerShell (VS Code / Antigravity Terminal):**
@@ -33,8 +33,6 @@ cd "/c/Users/nayan/OneDrive/Desktop/asha care"
 /c/Users/nayan/AppData/Local/Python/bin/python.exe -m streamlit run app.py
 ```
 
-*(If running inside `.venv`, first install dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` and then run `.\.venv\Scripts\python.exe -m streamlit run app.py`.)*
-
 Open **http://localhost:8501** in your browser.
 
 ### 3. Run All Automated Tests
@@ -42,3 +40,8 @@ Open **http://localhost:8501** in your browser.
 & "C:\Users\nayan\AppData\Local\Python\bin\python.exe" -m unittest discover -s tests -p "test_*.py" -v
 ```
 
+## User Registration & Roles
+Create an account directly on the **Register** page for any of the three supported roles:
+- **ASHA Worker**
+- **Doctor / Medical Officer**
+- **Administrator**

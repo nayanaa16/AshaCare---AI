@@ -141,13 +141,18 @@ class Phase5Tests(unittest.TestCase):
         self.assertIn("Not Configured", msg)
 
     def test_streamlit_patient_module_renders(self) -> None:
+        import os
+        from unittest.mock import patch
         app_file = str(Path(__file__).resolve().parent.parent / "app.py")
-        at = AppTest.from_file(app_file).run(timeout=20)
-        at.button(key="land_top_login").click().run(timeout=20)
-        at.button(key="demo_asha").click().run(timeout=20)
-        at.button(key="qa_patients").click().run(timeout=20)
-        assert not at.exception, f"Phase 5 page error: {at.exception}"
-        assert at.session_state["workspace_nav_key"] == "nav_patients"
+        with patch.dict(os.environ, {"ASHACARE_DB_PATH": str(self.db_path)}, clear=False):
+            at = AppTest.from_file(app_file).run(timeout=20)
+            at.button(key="land_top_login").click().run(timeout=20)
+            at.text_input(key="login_identifier").set_value("asha@ashacare.in")
+            at.text_input(key="login_password").set_value("DemoUser@2026")
+            at.button(key="btn_signin").click().run(timeout=20)
+            at.button(key="qa_patients").click().run(timeout=20)
+            assert not at.exception, f"Phase 5 page error: {at.exception}"
+            assert at.session_state["workspace_nav_key"] == "nav_patients"
 
 
 if __name__ == "__main__":

@@ -94,12 +94,18 @@ class Phase4Tests(unittest.TestCase):
             self.assertEqual(len(cached_res["facilities"]), 1)
 
     def test_streamlit_hospital_locator_renders(self) -> None:
+        import os
+        from authentication.auth import register_user
+        register_user("Hosp Tester", "9845011122", "hosp@test.in", "Pass@123", "Pass@123", "asha_worker", "ASHA-P4-1", "Karnataka", "Mysuru", db_path=self.db_path)
         app_file = str(Path(__file__).resolve().parent.parent / "app.py")
-        with patch("services.hospital_locator_service.requests.post", side_effect=OSError("Offline test")), \
+        with patch.dict(os.environ, {"ASHACARE_DB_PATH": str(self.db_path)}, clear=False), \
+             patch("services.hospital_locator_service.requests.post", side_effect=OSError("Offline test")), \
              patch("services.geocoding_service.requests.get", side_effect=OSError("Offline test")):
             at = AppTest.from_file(app_file).run(timeout=20)
             at.button(key="land_top_login").click().run(timeout=20)
-            at.button(key="demo_asha").click().run(timeout=20)
+            at.text_input(key="login_identifier").set_value("hosp@test.in")
+            at.text_input(key="login_password").set_value("Pass@123")
+            at.button(key="btn_signin").click().run(timeout=20)
             at.button(key="qa_hosp").click().run(timeout=20)
             assert not at.exception, f"Phase 4 page error: {at.exception}"
             assert at.session_state["workspace_nav_key"] == "nav_hospitals"
