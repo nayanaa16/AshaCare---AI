@@ -42,8 +42,3 @@ Open **http://localhost:8501** in your browser.
 & "C:\Users\nayan\AppData\Local\Python\bin\python.exe" -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-## Hackathon Demo Accounts (Synthetic)
-- **ASHA Worker:** `asha@ashacare.in` / `9845011111` / `ASHA-KA-MYS-101`
-- **Doctor / Medical Officer:** `doctor@ashacare.in` / `9845022222` / `MO-KA-MYS-04`
-- **Administrator:** `admin@ashacare.in` / `9845033333` / `ADM-KA-BLR-01`
-- **Password:** `DemoUser@2026`
