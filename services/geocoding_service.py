@@ -10,7 +10,7 @@ import requests
 from services.location_service import get_reference_coordinates
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-USER_AGENT = "AshaCareAI-Hackathon/1.0 (Community Healthcare Prototype)"
+USER_AGENT = "AshaCareAI/1.0 (+https://github.com/nayanaa16/AshaCare---AI; community-health-geocoder)"
 
 
 @lru_cache(maxsize=256)

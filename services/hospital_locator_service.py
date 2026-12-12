@@ -11,9 +11,16 @@ import requests
 from database.db import get_connection, utc_now
 
 OVERPASS_URLS = [
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
 ]
+
+OSM_HEADERS = {
+    "User-Agent": "AshaCareAI/1.0 (+https://github.com/nayanaa16/AshaCare---AI; community-health-locator)",
+    "Accept": "application/json",
+}
 
 FACILITY_CATEGORIES = [
     "Primary Health Centre (PHC)",
@@ -233,21 +240,47 @@ def fetch_nearby_government_facilities(
     """
 
     elements: list[dict[str, Any]] | None = None
+    used_source = "OpenStreetMap / Overpass API"
     last_error = ""
     for endpoint in OVERPASS_URLS:
         try:
             resp = requests.post(
                 endpoint,
                 data={"data": query},
-                headers={"User-Agent": "AshaCareAI-Hackathon/1.0"},
+                headers=OSM_HEADERS,
                 timeout=18,
             )
-            if resp.status_code == 200:
-                elements = resp.json().get("elements", [])
-                break
-            last_error = f"HTTP {resp.status_code} from Overpass API"
+            if resp.status_code != 200:
+                last_error = f"HTTP {resp.status_code} from Overpass API"
+                continue
+            body = (resp.text or "").strip()
+            if not body:
+                last_error = "Empty response body from Overpass API"
+                continue
+            data = resp.json()
+            if data.get("error"):
+                last_error = str(data["error"])[:120]
+                continue
+            if data.get("remark") and not data.get("elements"):
+                last_error = str(data["remark"])[:120]
+                continue
+            elements = data.get("elements", [])
+            break
         except Exception as exc:
             last_error = str(exc)
+
+    # Secondary real OpenStreetMap fallback via Nominatim bounded search if all Overpass mirrors fail
+    if elements is None:
+        nom_elements = _fetch_nominatim_facilities(
+            center_lat=center_lat,
+            center_lon=center_lon,
+            radius_km=radius_km,
+            fallback_state=fallback_state,
+            fallback_district=fallback_district,
+        )
+        if nom_elements is not None:
+            elements = nom_elements
+            used_source = "OpenStreetMap / Nominatim Search"
 
     if elements is None:
         cached = _load_cached_facilities(
@@ -306,7 +339,7 @@ def fetch_nearby_government_facilities(
                 "distance_km": dist_km,
                 "phone": phone if phone else "Not verified in OpenStreetMap",
                 "website": website,
-                "data_source": "OpenStreetMap / Overpass API",
+                "data_source": used_source,
             }
         )
 
@@ -318,5 +351,78 @@ def fetch_nearby_government_facilities(
     return {
         "facilities": filtered,
         "source_mode": "live",
-        "message": f"Retrieved {len(filtered)} matching facilities from OpenStreetMap Overpass API within {radius_km} km.",
+        "message": f"Retrieved {len(filtered)} matching facilities from {used_source} within {radius_km} km.",
     }
+
+
+def _fetch_nominatim_facilities(
+    center_lat: float,
+    center_lon: float,
+    radius_km: float,
+    fallback_state: str = "",
+    fallback_district: str = "",
+) -> list[dict[str, Any]] | None:
+    """Fallback real OpenStreetMap query via Nominatim bounding box when Overpass mirrors throttle."""
+    deg_lat = min(1.0, max(0.05, radius_km / 111.0))
+    deg_lon = deg_lat
+    viewbox = f"{center_lon - deg_lon},{center_lat + deg_lat},{center_lon + deg_lon},{center_lat - deg_lat}"
+    area_hint = ", ".join(p for p in [fallback_district, fallback_state, "India"] if p)
+    found: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    any_success = False
+
+    for term in ("Primary Health Centre", "Government Hospital", "hospital"):
+        q = f"{term} {area_hint}".strip()
+        try:
+            resp = requests.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={
+                    "q": q,
+                    "format": "jsonv2",
+                    "addressdetails": 1,
+                    "extratags": 1,
+                    "limit": 25,
+                    "viewbox": viewbox,
+                    "bounded": 1,
+                    "countrycodes": "in",
+                },
+                headers=OSM_HEADERS,
+                timeout=10,
+            )
+            if resp.status_code != 200 or not resp.text.strip():
+                continue
+            items = resp.json()
+            any_success = True
+            for it in items:
+                oid = f"{it.get('osm_type', 'node')}/{it.get('osm_id', '')}"
+                if oid in seen:
+                    continue
+                seen.add(oid)
+                addr = it.get("address") or {}
+                ext = it.get("extratags") or {}
+                tags = {
+                    "name": it.get("name") or (it.get("display_name", "").split(",")[0]),
+                    "amenity": it.get("type") or "hospital",
+                    "operator": ext.get("operator", ""),
+                    "operator:type": ext.get("operator:type", ""),
+                    "ownership": ext.get("ownership", ""),
+                    "phone": ext.get("phone", "") or ext.get("contact:phone", ""),
+                    "website": ext.get("website", "") or ext.get("contact:website", ""),
+                    "addr:city": addr.get("city") or addr.get("town") or addr.get("village") or "",
+                    "addr:district": addr.get("state_district") or addr.get("county") or "",
+                    "addr:state": addr.get("state") or "",
+                    "addr:postcode": addr.get("postcode") or "",
+                }
+                found.append(
+                    {
+                        "type": it.get("osm_type", "node"),
+                        "id": it.get("osm_id"),
+                        "lat": float(it["lat"]),
+                        "lon": float(it["lon"]),
+                        "tags": tags,
+                    }
+                )
+        except Exception:
+            continue
+
+    return found if any_success else None
